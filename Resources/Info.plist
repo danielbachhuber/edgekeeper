@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Edgekeeper</string>
+    <key>CFBundleDisplayName</key>
+    <string>Edgekeeper</string>
+    <key>CFBundleIdentifier</key>
+    <string>app.edgekeeper.Edgekeeper</string>
+    <key>CFBundleExecutable</key>
+    <string>Edgekeeper</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Edgekeeper talks to Edgekeeper on your other Mac to check that the network between them works and to ask it to restart its Continuity services after a drop.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_edgekeeper._tcp</string>
+    </array>
+</dict>
+</plist>
