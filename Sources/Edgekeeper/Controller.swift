@@ -28,7 +28,10 @@ struct PeerStatus {
     var enabled: Bool
     var linked: Bool?
 
-    var isReachable: Bool { Date().timeIntervalSince(lastHeard) < 20 }
+    var isReachable: Bool { isReachable(at: Date()) }
+
+    /// The other Mac's Edgekeeper checks in every 5 seconds, so 20 seconds of silence means it's gone.
+    func isReachable(at now: Date) -> Bool { now.timeIntervalSince(lastHeard) < 20 }
 }
 
 @MainActor
@@ -144,22 +147,13 @@ final class Controller: ObservableObject {
     /// Builds today's drop history from Universal Control's log and sets the starting
     /// state, without starting recovery for drops that already ended.
     private func seed(from events: [UCEvent]) {
-        var peers: Set<String> = []
-        var lastChange: Date?
-        var seeded: [DropSpan] = []
-        var firstEvent: Date?
-        for event in events {
-            guard case let .connections(linked, at) = event else { continue }
-            firstEvent = firstEvent ?? at
-            if !peers.isEmpty, linked.isEmpty { seeded.append(DropSpan(start: at, end: nil)) }
-            if peers.isEmpty, !linked.isEmpty, seeded.last?.end == nil, !seeded.isEmpty { seeded[seeded.count - 1].end = at }
-            if linked != peers { lastChange = at }
-            peers = linked
-        }
+        let replay = DropHistory.replay(events)
+        let lastChange = replay.lastChange
+        let peers = replay.linked
         // Keep anything the live stream added while the log was being read.
         let live = drops.filter { $0.start > (lastChange ?? .distantPast) }
-        drops = seeded + live
-        historyStart = firstEvent ?? Date()
+        drops = replay.drops + live
+        historyStart = replay.firstEvent ?? Date()
         guard state == .unknown else { return }
         linkedPeers = peers
         guard let lastChange else { return }
@@ -275,12 +269,7 @@ final class Controller: ObservableObject {
 
     /// Today's drops, clipped to midnight, for the chart and its caption.
     func dropsToday(now: Date = Date()) -> [(start: Date, end: Date)] {
-        let dayStart = Calendar.current.startOfDay(for: now)
-        return drops.compactMap { d in
-            let end = d.end ?? now
-            guard end > dayStart else { return nil }
-            return (max(d.start, dayStart), end)
-        }
+        DropHistory.today(drops, now: now)
     }
 
     func restartUniversalControlOrDiscovery(optionHeld: Bool) {

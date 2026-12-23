@@ -10,5 +10,10 @@ let package = Package(
             path: "Sources/Edgekeeper",
             linkerSettings: [.linkedFramework("IOKit")]
         ),
+        .testTarget(
+            name: "EdgekeeperTests",
+            dependencies: ["Edgekeeper"],
+            path: "Tests/EdgekeeperTests"
+        ),
     ]
 )

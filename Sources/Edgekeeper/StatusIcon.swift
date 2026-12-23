@@ -19,15 +19,20 @@ enum StatusIcon {
 
     @MainActor
     static func kind(for controller: Controller) -> Kind {
-        guard controller.enabled else { return .off }
-        switch controller.state {
+        kind(enabled: controller.enabled, state: controller.state, peer: controller.peer,
+             turnedOnAt: controller.turnedOnAt, now: Date())
+    }
+
+    static func kind(enabled: Bool, state: LinkState, peer: PeerStatus?, turnedOnAt: Date, now: Date) -> Kind {
+        guard enabled else { return .off }
+        switch state {
         case .unknown: return .waiting
         case .dropped: return .dropped
         case .recovering: return .recovering
         case .linked:
-            let reachable = controller.peer?.isReachable == true && controller.peer?.enabled == true
+            let reachable = peer?.isReachable(at: now) == true && peer?.enabled == true
             // Give the two copies 20 seconds after turning on to find each other.
-            let stillLooking = controller.peer == nil && Date().timeIntervalSince(controller.turnedOnAt) < 20
+            let stillLooking = peer == nil && now.timeIntervalSince(turnedOnAt) < 20
             return reachable || stillLooking ? .linked : .otherMacMissing
         }
     }

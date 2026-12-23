@@ -52,6 +52,14 @@ Needs Apple's command line tools (`xcode-select --install`). The full Xcode app 
 
 This writes `build/Edgekeeper.app`, a universal app for Apple silicon and Intel Macs with an ad-hoc signature. To install your own build, copy it to `/Applications` and follow the install steps from step 2. On the second Mac, you can AirDrop the app over.
 
+## Test
+
+```
+./scripts/test.sh
+```
+
+The tests cover parsing Universal Control's log, building the day's drop history, the duration text, and which menu bar icon each state gets. The log tests use real lines from macOS 27. If a macOS update changes the wording, add the new lines to `Tests/EdgekeeperTests/LogPatternsTests.swift` and update `LogPatterns.swift` until the tests pass. GitHub Actions runs the tests and the universal build on every push to `main` and every pull request.
+
 ## Things to know
 
 - Edgekeeper reads Universal Control's log with `/usr/bin/log`. Apple doesn't document these messages, and they can change in any macOS release. All the patterns are in `Sources/Edgekeeper/LogPatterns.swift`.
