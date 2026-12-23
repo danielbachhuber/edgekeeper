@@ -33,6 +33,15 @@ To check every icon state, run `build/Edgekeeper.app/Contents/MacOS/Edgekeeper -
 
 To check the panel without clicking the menu bar icon, launch with `open build/Edgekeeper.app --args --show-panel-window`. The panel also opens in an ordinary window.
 
+## Install
+
+Edgekeeper needs macOS 13 or later. Download `Edgekeeper-0.1.0.zip` from the [latest release](https://github.com/danielbachhuber/edgekeeper/releases/latest), or build it yourself as described below. Then, on each Mac:
+
+1. Unzip the download and move `Edgekeeper.app` to `/Applications`.
+2. Open Edgekeeper. The app isn't notarized, so macOS blocks it the first time. Go to System Settings > Privacy & Security, find the message about Edgekeeper near the bottom, and click **Open Anyway**. You only need to do this once per Mac.
+3. Allow **Local Network** access when macOS asks. Without it, the two copies can't find each other.
+4. Turn on **Launch at Login** in the Edgekeeper panel.
+
 ## Build
 
 Needs Apple's command line tools (`xcode-select --install`). The full Xcode app isn't required.
@@ -41,14 +50,7 @@ Needs Apple's command line tools (`xcode-select --install`). The full Xcode app 
 ./scripts/build-app.sh
 ```
 
-This writes `build/Edgekeeper.app`, a universal app for Apple silicon and Intel Macs with an ad-hoc signature.
-
-## Install on each Mac
-
-1. Copy `build/Edgekeeper.app` to `/Applications` (on the second Mac, AirDrop it over).
-2. The app isn't notarized, so the first time, Control-click it and choose **Open**, then confirm.
-3. Allow **Local Network** access when macOS asks. Without it, the two copies can't find each other.
-4. Turn on **Launch at Login** in the Edgekeeper menu.
+This writes `build/Edgekeeper.app`, a universal app for Apple silicon and Intel Macs with an ad-hoc signature. To install your own build, copy it to `/Applications` and follow the install steps from step 2. On the second Mac, you can AirDrop the app over.
 
 ## Things to know
 
