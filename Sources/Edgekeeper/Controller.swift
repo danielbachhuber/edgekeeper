@@ -45,6 +45,8 @@ final class Controller: ObservableObject {
     @Published private(set) var peer: PeerStatus?
     @Published private(set) var peerProblem: String?
     @Published private(set) var launchAtLogin: Bool
+    /// When Edgekeeper last turned on. The other Mac's copy can take a few seconds to find.
+    private(set) var turnedOnAt = Date()
 
     /// Seconds to wait after a drop before acting. Some drops recover by themselves
     /// within a second or two.
@@ -111,6 +113,7 @@ final class Controller: ObservableObject {
     // MARK: On and off
 
     private func turnOn() {
+        turnedOnAt = Date()
         keepAwake.hold()
         watcher.start()
         peerLink.start()

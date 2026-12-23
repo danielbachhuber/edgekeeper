@@ -26,11 +26,13 @@ enum StatusIcon {
         case .recovering: return .recovering
         case .linked:
             let reachable = controller.peer?.isReachable == true && controller.peer?.enabled == true
-            return reachable ? .linked : .otherMacMissing
+            // Give the two copies 20 seconds after turning on to find each other.
+            let stillLooking = controller.peer == nil && Date().timeIntervalSince(controller.turnedOnAt) < 20
+            return reachable || stillLooking ? .linked : .otherMacMissing
         }
     }
 
-    static let size = NSSize(width: 26, height: 18)
+    static let size = NSSize(width: 22, height: 18)
 
     /// Monochrome states are template images, so macOS colors them to match the menu bar.
     /// The two down states use red, so they draw their other lines in the label color.
@@ -58,13 +60,13 @@ enum StatusIcon {
 
     // MARK: Drawing
 
-    private static let screenWidth: CGFloat = 22
-    private static let screenHeight: CGFloat = 13
-    private static let dashes: [CGFloat] = [3, 2]
+    private static let screenWidth: CGFloat = 18
+    private static let screenHeight: CGFloat = 11
+    private static let dashes: [CGFloat] = [2.6, 1.8]
 
     private static func draw(_ kind: Kind, in rect: NSRect, foreground fg: NSColor) {
         let midX = rect.midX, midY = rect.midY
-        let top = midY + 2 + screenHeight / 2, bottom = midY + 2 - screenHeight / 2
+        let top = midY + 1 + screenHeight / 2, bottom = midY + 1 - screenHeight / 2
         let left = midX - screenWidth / 2, right = midX + screenWidth / 2
         let red = NSColor.systemRed
 
@@ -83,14 +85,14 @@ enum StatusIcon {
 
         func stand() {
             let p = NSBezierPath()
-            p.move(to: NSPoint(x: midX, y: bottom)); p.line(to: NSPoint(x: midX, y: midY - 7))
-            p.move(to: NSPoint(x: midX - 4.5, y: midY - 7)); p.line(to: NSPoint(x: midX + 4.5, y: midY - 7))
+            p.move(to: NSPoint(x: midX, y: bottom)); p.line(to: NSPoint(x: midX, y: midY - 6.75))
+            p.move(to: NSPoint(x: midX - 3.5, y: midY - 6.75)); p.line(to: NSPoint(x: midX + 3.5, y: midY - 6.75))
             stroke(p, fg)
         }
 
         /// Zigzag down the seam at `x`, top to bottom, with three teeth.
         func zigzag(_ x: CGFloat) -> [NSPoint] {
-            (0...4).map { k in NSPoint(x: x + (k % 2 == 0 ? -2.3 : 2.3), y: top - (top - bottom) * CGFloat(k) / 4) }
+            (0...4).map { k in NSPoint(x: x + (k % 2 == 0 ? -1.9 : 1.9), y: top - (top - bottom) * CGFloat(k) / 4) }
         }
 
         /// The two halves of the screen, split along zigzags `gap` apart.
@@ -109,8 +111,8 @@ enum StatusIcon {
         case .linked:
             stroke(whole(), fg); stand()
             let marks = NSBezierPath()
-            marks.move(to: NSPoint(x: midX, y: top)); marks.line(to: NSPoint(x: midX, y: top - 3.2))
-            marks.move(to: NSPoint(x: midX, y: bottom)); marks.line(to: NSPoint(x: midX, y: bottom + 3.2))
+            marks.move(to: NSPoint(x: midX, y: top)); marks.line(to: NSPoint(x: midX, y: top - 2.7))
+            marks.move(to: NSPoint(x: midX, y: bottom)); marks.line(to: NSPoint(x: midX, y: bottom + 2.7))
             stroke(marks, fg, 1.6)
         case .waiting:
             stroke(whole(), fg); stand()
@@ -120,7 +122,7 @@ enum StatusIcon {
             let h = halves(gap: 0)
             stroke(h.left, fg); stroke(h.right, fg, dashed: true); stand()
         case .dropped:
-            let h = halves(gap: 7)
+            let h = halves(gap: 6)
             stroke(h.left, fg); stroke(h.right, fg)
             stroke(h.leftSeam, red, 1.8); stroke(h.rightSeam, red, 1.8)
             stand()
