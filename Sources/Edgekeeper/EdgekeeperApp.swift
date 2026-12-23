@@ -7,6 +7,11 @@ struct EdgekeeperApp: App {
     init() {
         // `--show-panel-window` also shows the panel in an ordinary window, so it can be
         // screenshotted or checked without clicking the menu bar icon.
+        // `--export-icons <directory>` writes every menu bar icon state to a PNG and quits.
+        if let i = CommandLine.arguments.firstIndex(of: "--export-icons"), i + 1 < CommandLine.arguments.count {
+            let directory = CommandLine.arguments[i + 1]
+            DispatchQueue.main.async { StatusIcon.export(to: directory); exit(0) }
+        }
         if CommandLine.arguments.contains("--show-panel-window") {
             DispatchQueue.main.async { PreviewWindow.show() }
         }
@@ -16,19 +21,13 @@ struct EdgekeeperApp: App {
         MenuBarExtra {
             PanelView(controller: controller)
         } label: {
-            Image(systemName: Self.symbol(for: controller))
+            let kind = StatusIcon.kind(for: controller)
+            let image = StatusIcon.image(kind)
+            Image(nsImage: image)
+                .renderingMode(image.isTemplate ? .template : .original)
+                .accessibilityLabel(StatusIcon.accessibilityLabel(kind))
         }
         .menuBarExtraStyle(.window)
-    }
-
-    static func symbol(for controller: Controller) -> String {
-        guard controller.enabled else { return "link.circle" }
-        switch controller.state {
-        case .unknown: return "link.circle"
-        case .linked: return "link.circle.fill"
-        case .dropped: return "exclamationmark.triangle"
-        case .recovering: return "arrow.triangle.2.circlepath"
-        }
     }
 }
 
