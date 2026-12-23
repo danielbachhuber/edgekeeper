@@ -16,6 +16,12 @@ struct LogEntry: Identifiable {
     let text: String
 }
 
+/// One stretch of time when Universal Control had no linked device.
+struct DropSpan: Equatable {
+    let start: Date
+    var end: Date?
+}
+
 struct PeerStatus {
     var name: String
     var lastHeard: Date
@@ -27,9 +33,14 @@ struct PeerStatus {
 
 @MainActor
 final class Controller: ObservableObject {
+    static let shared = Controller()
+
     @Published private(set) var enabled: Bool
     @Published private(set) var state: LinkState = .unknown
-    @Published private(set) var dropsToday = 0
+    /// Drops since the start of yesterday, oldest first. The last one is open while the link is down.
+    @Published private(set) var drops: [DropSpan] = []
+    /// Earliest time the history covers. Universal Control's log only keeps a few hours.
+    @Published private(set) var historyStart: Date?
     @Published private(set) var recent: [LogEntry] = []
     @Published private(set) var peer: PeerStatus?
     @Published private(set) var peerProblem: String?
@@ -52,7 +63,6 @@ final class Controller: ObservableObject {
     private var recoveryTask: Task<Void, Never>?
     private var heartbeat: Timer?
     private var lastPeerRestart: Date?
-    private var dropsDay = Calendar.current.startOfDay(for: Date())
     private let logFile = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/Edgekeeper.log")
 
@@ -108,7 +118,8 @@ final class Controller: ObservableObject {
             Task { @MainActor in self?.sendStatus(); self?.objectWillChange.send() }
         }
         record("Turned on")
-        watcher.recentEvents { [weak self] events in self?.seed(from: events) }
+        let dayStart = Calendar.current.startOfDay(for: Date())
+        watcher.recentEvents(since: dayStart) { [weak self] events in self?.seed(from: events) }
     }
 
     private func turnOff() {
@@ -127,18 +138,26 @@ final class Controller: ObservableObject {
         record("Turned off")
     }
 
-    /// Sets the starting state from the last few minutes of log, without counting
-    /// old drops or starting recovery for them.
+    /// Builds today's drop history from Universal Control's log and sets the starting
+    /// state, without starting recovery for drops that already ended.
     private func seed(from events: [UCEvent]) {
-        guard state == .unknown else { return }
         var peers: Set<String> = []
         var lastChange: Date?
+        var seeded: [DropSpan] = []
+        var firstEvent: Date?
         for event in events {
-            if case let .connections(linked, at) = event {
-                if linked != peers { lastChange = at }
-                peers = linked
-            }
+            guard case let .connections(linked, at) = event else { continue }
+            firstEvent = firstEvent ?? at
+            if !peers.isEmpty, linked.isEmpty { seeded.append(DropSpan(start: at, end: nil)) }
+            if peers.isEmpty, !linked.isEmpty, seeded.last?.end == nil, !seeded.isEmpty { seeded[seeded.count - 1].end = at }
+            if linked != peers { lastChange = at }
+            peers = linked
         }
+        // Keep anything the live stream added while the log was being read.
+        let live = drops.filter { $0.start > (lastChange ?? .distantPast) }
+        drops = seeded + live
+        historyStart = firstEvent ?? Date()
+        guard state == .unknown else { return }
         linkedPeers = peers
         guard let lastChange else { return }
         if peers.isEmpty {
@@ -164,9 +183,11 @@ final class Controller: ObservableObject {
                     record("Linked")
                 }
                 state = .linked(since: at)
+                if let last = drops.indices.last, drops[last].end == nil { drops[last].end = at }
                 recoveryTask?.cancel(); recoveryTask = nil
             } else if linked.isEmpty, case .linked = state {
-                countDrop()
+                drops.append(DropSpan(start: at, end: nil))
+                trimHistory()
                 record("Dropped")
                 state = .dropped(since: at)
                 scheduleRecovery(after: Self.gracePeriod)
@@ -244,10 +265,27 @@ final class Controller: ObservableObject {
 
     // MARK: Helpers
 
-    private func countDrop() {
-        let today = Calendar.current.startOfDay(for: Date())
-        if today != dropsDay { dropsDay = today; dropsToday = 0 }
-        dropsToday += 1
+    private func trimHistory() {
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date()))!
+        drops.removeAll { ($0.end ?? .distantFuture) < yesterday }
+    }
+
+    /// Today's drops, clipped to midnight, for the chart and its caption.
+    func dropsToday(now: Date = Date()) -> [(start: Date, end: Date)] {
+        let dayStart = Calendar.current.startOfDay(for: now)
+        return drops.compactMap { d in
+            let end = d.end ?? now
+            guard end > dayStart else { return nil }
+            return (max(d.start, dayStart), end)
+        }
+    }
+
+    func restartUniversalControlOrDiscovery(optionHeld: Bool) {
+        if optionHeld { restartUniversalControlNow() } else {
+            record("Restarted rapportd and sharingd (by hand) and asked the other Mac to do the same")
+            ServiceRestarter.restartDiscovery()
+            peerLink.send(PeerMessage(kind: .restartRequest, name: localName, enabled: true))
+        }
     }
 
     private func record(_ text: String) {
@@ -277,7 +315,11 @@ final class Controller: ObservableObject {
 
     static func duration(_ seconds: TimeInterval) -> String {
         let s = Int(seconds.rounded())
-        return s < 60 ? "\(s)s" : "\(s / 60)m \(s % 60)s"
+        if s < 60 { return "\(s)s" }
+        if s < 600 { return "\(s / 60)m \(s % 60)s" }
+        if s < 3600 { return "\(s / 60) min" }
+        let m = (s % 3600) / 60
+        return m == 0 ? "\(s / 3600) h" : "\(s / 3600) h \(m) min"
     }
 
     static let clock: DateFormatter = {

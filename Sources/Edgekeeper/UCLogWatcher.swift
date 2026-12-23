@@ -24,13 +24,17 @@ final class UCLogWatcher {
         process = nil
     }
 
-    /// Reads recent history so the menu shows the current state right away,
-    /// instead of "unknown" until the next connect or drop.
-    func recentEvents(minutes: Int = 30, completion: @escaping ([UCEvent]) -> Void) {
+    /// Reads history since `start`, so the panel shows today's drops and the current
+    /// state right away, instead of waiting for the next connect or drop.
+    func recentEvents(since start: Date, completion: @escaping ([UCEvent]) -> Void) {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let startText = f.string(from: start)
         queue.async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-            p.arguments = ["show", "--last", "\(minutes)m", "--style", "compact",
+            p.arguments = ["show", "--start", startText, "--style", "compact",
                            "--predicate", LogPatterns.predicate]
             let pipe = Pipe()
             p.standardOutput = pipe

@@ -9,7 +9,16 @@ When it's on, Edgekeeper:
 - Waits 15 seconds after a drop, since some drops recover by themselves. If the link is still down, it restarts `rapportd` and `sharingd` (the services that find nearby devices) and asks the other Mac's Edgekeeper to do the same. If that doesn't help, it restarts Universal Control. It keeps trying at 45 seconds, 2 minutes, and then every 5 minutes until the link is back.
 - Checks in with the other Mac's Edgekeeper every 5 seconds over the local network. If the two copies can reach each other while Universal Control says the other Mac is unavailable, the network is fine and the problem is in Universal Control.
 
-The menu shows the link state, whether the other Mac's Edgekeeper is reachable, drops today, and recent events. Events also go to `~/Library/Logs/Edgekeeper.log`.
+Clicking the menu bar icon opens a panel with:
+
+- A **Keep linked** switch that turns Edgekeeper on and off.
+- The current status: linked and for how long, or down and what Edgekeeper is doing about it, plus whether the other Mac's Edgekeeper can be reached.
+- A timeline of today, red wherever the link was down, built from Universal Control's log when Edgekeeper starts and kept up to date after that. The log only reaches back a few hours, so the start of the day may show as no data.
+- **Reconnect Now**, which restarts the discovery services on both Macs. Hold Option to restart Universal Control instead.
+
+Events also go to `~/Library/Logs/Edgekeeper.log`.
+
+To check the panel without clicking the menu bar icon, launch with `open build/Edgekeeper.app --args --show-panel-window`. The panel also opens in an ordinary window.
 
 ## Build
 
